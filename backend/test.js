@@ -56,9 +56,10 @@ async function testAPI() {
 
     // Test 6: Match Vendors
     console.log('\n6️⃣ Matching Vendors...');
-    const matchRes = await fetch(`${API_URL}/api/vendors/match?location=Mumbai&serviceType=Caterer`);
-    const matches = await matchRes.json();
-    console.log(`✅ Found ${matches.count} matching vendor(s)`);
+  const matchRes = await fetch(`${API_URL}/api/vendors/match?location=Mumbai&serviceType=Caterer`);
+  const matches = await matchRes.json();
+  const matchCount = matches.count ?? (Array.isArray(matches.data) ? matches.data.length : undefined);
+  console.log(`✅ Found ${matchCount} matching vendor(s)`);
 
     console.log('\n✅ All tests passed!');
   } catch (error) {
