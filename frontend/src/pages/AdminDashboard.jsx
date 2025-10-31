@@ -1,6 +1,6 @@
 import React from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { LogOut, Users, Store, Shield, Trash2, Edit2, X, CheckCircle, Download, Search, BarChart3 } from 'lucide-react';
+import { LogOut, Users, Store, Shield, Trash2, Edit2, X, CheckCircle } from 'lucide-react';
 
 export default function AdminDashboard() {
   const navigate = useNavigate();
@@ -9,7 +9,7 @@ export default function AdminDashboard() {
   const [showEditModal, setShowEditModal] = React.useState(false);
   const [currentUser, setCurrentUser] = React.useState(null);
   const [searchQuery, setSearchQuery] = React.useState('');
-  const [selectedUsers, setSelectedUsers] = React.useState([]);
+  // Removed unused selection state and actions
 
   React.useEffect(() => {
     const current = JSON.parse(localStorage.getItem('festly_current_user'));
@@ -109,33 +109,7 @@ export default function AdminDashboard() {
     exportToCSV(exportData, 'customers.csv');
   };
 
-  const handleBulkDelete = () => {
-    if (selectedUsers.length === 0) {
-      alert('No users selected');
-      return;
-    }
-    if (window.confirm(`Are you sure you want to delete ${selectedUsers.length} user(s)?`)) {
-      const allUsers = JSON.parse(localStorage.getItem('festly_users') || '[]');
-      const updated = allUsers.filter(u => !selectedUsers.includes(u.id));
-      localStorage.setItem('festly_users', JSON.stringify(updated));
-      setSelectedUsers([]);
-      loadUsers();
-    }
-  };
-
-  const toggleSelectUser = (userId) => {
-    setSelectedUsers(prev => 
-      prev.includes(userId) ? prev.filter(id => id !== userId) : [...prev, userId]
-    );
-  };
-
-  const toggleSelectAll = (userList) => {
-    if (selectedUsers.length === userList.length) {
-      setSelectedUsers([]);
-    } else {
-      setSelectedUsers(userList.map(u => u.id));
-    }
-  };
+  // Selection helpers removed as bulk actions UI is not present
 
   const filteredUsers = users.filter(user =>
     user.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -180,6 +154,16 @@ export default function AdminDashboard() {
       </div>
 
       <div className="max-w-7xl mx-auto p-4 md:p-8">
+        {/* Search */}
+        <div className="bg-white rounded-2xl shadow p-4 mb-6">
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search users by name or email..."
+            className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-purple-500 focus:outline-none"
+          />
+        </div>
         {/* Stats Cards */}
         <div className="grid md:grid-cols-3 gap-6 mb-8">
           <div className="bg-gradient-to-br from-purple-500 to-purple-600 text-white rounded-2xl p-6 shadow-lg">
@@ -215,10 +199,18 @@ export default function AdminDashboard() {
 
         {/* Vendors Section */}
         <div className="bg-white rounded-2xl shadow-xl p-6 mb-8">
-          <h2 className="text-2xl font-bold mb-6 bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent flex items-center gap-2">
-            <Store size={28} />
-            Registered Vendors ({vendors.length})
-          </h2>
+          <div className="flex items-center justify-between mb-6">
+            <h2 className="text-2xl font-bold bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent flex items-center gap-2">
+              <Store size={28} />
+              Registered Vendors ({vendors.length})
+            </h2>
+            <button
+              onClick={handleExportVendors}
+              className="px-3 py-2 text-sm rounded-lg border-2 border-purple-300 text-purple-700 hover:bg-purple-50"
+            >
+              Export Vendors
+            </button>
+          </div>
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead className="bg-gray-50">
@@ -268,10 +260,18 @@ export default function AdminDashboard() {
 
         {/* Customers Section */}
         <div className="bg-white rounded-2xl shadow-xl p-6">
-          <h2 className="text-2xl font-bold mb-6 bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent flex items-center gap-2">
-            <Users size={28} />
-            Registered Customers ({customers.length})
-          </h2>
+          <div className="flex items-center justify-between mb-6">
+            <h2 className="text-2xl font-bold bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent flex items-center gap-2">
+              <Users size={28} />
+              Registered Customers ({customers.length})
+            </h2>
+            <button
+              onClick={handleExportCustomers}
+              className="px-3 py-2 text-sm rounded-lg border-2 border-pink-300 text-pink-700 hover:bg-pink-50"
+            >
+              Export Customers
+            </button>
+          </div>
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead className="bg-gray-50">

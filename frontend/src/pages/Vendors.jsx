@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { MapPin, Phone, Mail, Briefcase } from 'lucide-react'
+// Removed unused icon imports
 import { api } from '../shared/api'
 import { VendorCard } from '../shared/components/VendorCard'
 
@@ -22,7 +22,7 @@ export default function VendorsPage() {
     try {
       const res = await api.get('/vendors')
       setVendors(res)
-    } catch (e) {
+    } catch {
       setError('Failed to load vendors')
     } finally {
       setLoading(false)
@@ -46,7 +46,7 @@ export default function VendorsPage() {
       await api.post('/vendors', payload)
       setForm({ name: '', serviceType: '', location: '', phone: '', email: '' })
       fetchVendors()
-    } catch (e) {
+    } catch {
       setError('Failed to add vendor')
     }
   }

@@ -5,15 +5,15 @@ export default function NotificationCenter({ userId }) {
   const [showDropdown, setShowDropdown] = React.useState(false);
   const [notifications, setNotifications] = React.useState([]);
 
-  React.useEffect(() => {
-    loadNotifications();
-  }, [userId]);
-
-  const loadNotifications = () => {
+  const loadNotifications = React.useCallback(() => {
     const allNotifications = JSON.parse(localStorage.getItem('festly_notifications') || '[]');
     const userNotifications = allNotifications.filter(n => n.userId === userId);
     setNotifications(userNotifications.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)));
-  };
+  }, [userId]);
+
+  React.useEffect(() => {
+    loadNotifications();
+  }, [loadNotifications]);
 
   const unreadCount = notifications.filter(n => !n.read).length;
 
@@ -154,16 +154,4 @@ function NotificationItem({ notification, onMarkAsRead, onClear, getIcon }) {
 }
 
 // Helper function to create notifications
-export function createNotification(userId, type, message) {
-  const allNotifications = JSON.parse(localStorage.getItem('festly_notifications') || '[]');
-  const newNotification = {
-    id: Date.now(),
-    userId,
-    type,
-    message,
-    read: false,
-    createdAt: new Date().toISOString()
-  };
-  allNotifications.push(newNotification);
-  localStorage.setItem('festly_notifications', JSON.stringify(allNotifications));
-}
+// Note: createNotification moved to utils/notifications.js to comply with React Fast Refresh rules

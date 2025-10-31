@@ -8,7 +8,7 @@ async function request(path, options = {}) {
   })
   if (!res.ok) {
     let msg = 'Request failed'
-    try { const j = await res.json(); msg = j.message || msg } catch {}
+    try { const j = await res.json(); msg = j.message || msg } catch { /* ignore parse error */ }
     throw new Error(msg)
   }
   if (res.status === 204) return null

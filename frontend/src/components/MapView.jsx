@@ -13,19 +13,6 @@ L.Icon.Default.mergeOptions({
 });
 
 export default function MapView({ vendors, onVendorSelect, center = [28.6139, 77.2090] }) {
-  // Calculate distance using Haversine formula
-  const calculateDistance = (lat1, lon1, lat2, lon2) => {
-    const R = 6371; // Radius of Earth in kilometers
-    const dLat = (lat2 - lat1) * Math.PI / 180;
-    const dLon = (lon2 - lon1) * Math.PI / 180;
-    const a = 
-      Math.sin(dLat/2) * Math.sin(dLat/2) +
-      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-      Math.sin(dLon/2) * Math.sin(dLon/2);
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
-    return R * c;
-  };
-
   // Filter vendors with valid coordinates
   const vendorsWithLocation = vendors.filter(v => v.latitude && v.longitude);
 
@@ -49,9 +36,24 @@ export default function MapView({ vendors, onVendorSelect, center = [28.6139, 77
               <div className="p-2 min-w-[200px]">
                 <h4 className="font-bold text-lg mb-2">{vendor.name}</h4>
                 <div className="space-y-1 text-sm">
+                  {/* Service types badges */}
+                  {(() => {
+                    const types = Array.isArray(vendor.serviceTypes) && vendor.serviceTypes.length
+                      ? vendor.serviceTypes
+                      : (vendor.serviceType ? [vendor.serviceType] : []);
+                    return types.length > 0 ? (
+                      <div className="flex flex-wrap gap-1">
+                        {types.map((t) => (
+                          <span key={t} className="px-2 py-0.5 bg-purple-100 text-purple-700 rounded-full text-xs font-medium">
+                            {t}
+                          </span>
+                        ))}
+                      </div>
+                    ) : null;
+                  })()}
                   <p className="flex items-center gap-2">
                     <MapPin size={14} className="text-purple-600" />
-                    {vendor.serviceType}
+                    {vendor.address || 'Location not specified'}
                   </p>
                   <p className="flex items-center gap-2">
                     <Star size={14} className="text-yellow-500" />
@@ -77,14 +79,3 @@ export default function MapView({ vendors, onVendorSelect, center = [28.6139, 77
   );
 }
 
-export function calculateDistance(lat1, lon1, lat2, lon2) {
-  const R = 6371; // Radius of Earth in kilometers
-  const dLat = (lat2 - lat1) * Math.PI / 180;
-  const dLon = (lon2 - lon1) * Math.PI / 180;
-  const a = 
-    Math.sin(dLat/2) * Math.sin(dLat/2) +
-    Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-    Math.sin(dLon/2) * Math.sin(dLon/2);
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
-  return R * c;
-}

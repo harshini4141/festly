@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Calendar, MapPin, Briefcase } from 'lucide-react'
+// Removed unused icon imports
 import { api } from '../shared/api'
 import { VendorCard } from '../shared/components/VendorCard'
 
@@ -18,7 +18,7 @@ export default function CustomersPage() {
       await api.post('/orders', order)
       const matches = await api.get(`/vendors/match?location=${encodeURIComponent(form.location)}&serviceType=${encodeURIComponent(form.eventType)}`)
       setVendors(matches)
-    } catch (e) {
+    } catch {
       setError('Failed to submit order')
     } finally {
       setLoading(false)

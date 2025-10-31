@@ -1,7 +1,8 @@
 import React from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { LogOut, Calendar, DollarSign, MapPin, CheckCircle, X, Clock, Package, Star, Mail, Phone } from 'lucide-react';
-import NotificationCenter, { createNotification } from '../components/NotificationCenter';
+import NotificationCenter from '../components/NotificationCenter';
+import { createNotification } from '../utils/notifications';
 
 export default function VendorDashboard() {
   const navigate = useNavigate();

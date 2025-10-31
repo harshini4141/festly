@@ -2,7 +2,8 @@ import React from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { LogOut, Search, Filter, MapPin, Star, Phone, Mail, Calendar, DollarSign, X, ShoppingBag, Clock, CheckCircle, Package, Map as MapIcon, List } from 'lucide-react';
 import MapView from '../components/MapView';
-import NotificationCenter, { createNotification } from '../components/NotificationCenter';
+import NotificationCenter from '../components/NotificationCenter';
+import { createNotification } from '../utils/notifications';
 import DateCalendar from '../components/Calendar.jsx';
 
 export default function CustomerDashboard() {
@@ -65,7 +66,7 @@ export default function CustomerDashboard() {
             lng: position.coords.longitude
           });
         },
-        (error) => {
+        () => {
           console.log('Location access denied');
           // Default to Delhi if location access denied
           setUserLocation({ lat: 28.6139, lng: 77.2090 });
@@ -197,17 +198,7 @@ export default function CustomerDashboard() {
     return matchesSearch && matchesServiceType && matchesLocation && matchesRating;
   });
 
-  const calculateDistance = (lat1, lon1, lat2, lon2) => {
-    const R = 6371; // Radius of Earth in kilometers
-    const dLat = (lat2 - lat1) * Math.PI / 180;
-    const dLon = (lon2 - lon1) * Math.PI / 180;
-    const a = 
-      Math.sin(dLat/2) * Math.sin(dLat/2) +
-      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-      Math.sin(dLon/2) * Math.sin(dLon/2);
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
-    return R * c;
-  };
+  // Radius-based distance logic removed; map view remains for browsing
 
   const myBookings = bookings.filter(b => b.customerId === currentUser?.id);
   const serviceTypes = ['Decorator', 'Caterer', 'Baker', 'Photographer', 'DJ/Music', 'Florist', 'Event Planner'];
@@ -215,7 +206,7 @@ export default function CustomerDashboard() {
   // Availability context for selected vendor (customer view)
   const availabilityBlocksObj = React.useMemo(() => {
     try { return JSON.parse(localStorage.getItem('festly_availability') || '{}'); } catch { return {}; }
-  }, [showBookingModal, selectedVendor]);
+  }, []);
 
   const { disabledDatesForSelectedVendor, statusMapForSelectedVendor } = React.useMemo(() => {
     if (!selectedVendor) return { disabledDatesForSelectedVendor: new Set(), statusMapForSelectedVendor: {} };

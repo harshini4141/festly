@@ -1,12 +1,12 @@
 import React from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { LogOut, TrendingUp, DollarSign, Users, Calendar, Download } from 'lucide-react';
+import { LogOut, TrendingUp, DollarSign, Users, Calendar } from 'lucide-react';
 import { LineChart, Line, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 
 export default function AnalyticsPage() {
   const navigate = useNavigate();
   const [currentUser, setCurrentUser] = React.useState(null);
-  const [dateRange, setDateRange] = React.useState('month'); // week, month, year, all
+  // Removed unused dateRange state
 
   React.useEffect(() => {
     const user = JSON.parse(localStorage.getItem('festly_current_user'));
