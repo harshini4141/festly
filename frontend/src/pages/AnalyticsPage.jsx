@@ -9,7 +9,9 @@ export default function AnalyticsPage() {
   // Removed unused dateRange state
 
   React.useEffect(() => {
-    const user = JSON.parse(localStorage.getItem('festly_current_user'));
+    const user = JSON.parse(
+      localStorage.getItem('festly_user') || localStorage.getItem('festly_current_user') || 'null'
+    );
     if (!user || user.role !== 'admin') {
       navigate('/login');
       return;
@@ -18,6 +20,8 @@ export default function AnalyticsPage() {
   }, [navigate]);
 
   const handleLogout = () => {
+    localStorage.removeItem('festly_token');
+    localStorage.removeItem('festly_user');
     localStorage.removeItem('festly_current_user');
     navigate('/');
   };

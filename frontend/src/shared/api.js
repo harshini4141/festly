@@ -1,8 +1,17 @@
 const BASE = import.meta.env.VITE_API_BASE_URL || '/api'
 
+function getAuthHeader() {
+  try {
+    const token = localStorage.getItem('festly_token')
+    return token ? { Authorization: `Bearer ${token}` } : {}
+  } catch {
+    return {}
+  }
+}
+
 async function request(path, options = {}) {
   const res = await fetch(BASE + path, {
-    headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+    headers: { 'Content-Type': 'application/json', ...getAuthHeader(), ...(options.headers || {}) },
     credentials: 'include',
     ...options,
   })

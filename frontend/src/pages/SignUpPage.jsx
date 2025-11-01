@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Users, Store, AlertCircle, CheckCircle } from 'lucide-react';
+import { api } from '../shared/api';
 
 export default function SignUpPage() {
   const navigate = useNavigate();
@@ -11,12 +12,14 @@ export default function SignUpPage() {
     confirmPassword: '',
     role: 'customer',
     phone: '',
-    address: ''
+    address: '',
+    serviceType: '',
+    location: ''
   });
   const [error, setError] = React.useState('');
   const [success, setSuccess] = React.useState(false);
 
-  const handleSignUp = (e) => {
+  const handleSignUp = async (e) => {
     e.preventDefault();
     setError('');
 
@@ -31,55 +34,45 @@ export default function SignUpPage() {
       return;
     }
 
-    // Get existing users
-    const users = JSON.parse(localStorage.getItem('festly_users') || '[]');
-    
-    // Check if email already exists
-    if (users.some(u => u.email === signupForm.email)) {
-      setError('Email already registered. Please login instead.');
+    // Vendor-specific validation
+    if (signupForm.role === 'vendor' && (!signupForm.serviceType || !signupForm.location)) {
+      setError('Vendors must provide service type and location');
       return;
     }
 
-    // Create new user
-    const newUser = {
-      id: Date.now(),
-      name: signupForm.name,
-      email: signupForm.email,
-      password: signupForm.password,
-      role: signupForm.role,
-      phone: signupForm.phone,
-      address: signupForm.address,
-      createdAt: new Date().toISOString(),
-      // Vendor-specific fields
-      ...(signupForm.role === 'vendor' && {
-        businessName: signupForm.name,
-        serviceType: '',
-        rating: 0,
-        ordersCompleted: 0
-      }),
-      // Customer-specific fields
-      ...(signupForm.role === 'customer' && {
-        purchases: []
-      })
-    };
+    try {
+      const res = await api.post('/auth/signup', {
+        name: signupForm.name,
+        email: signupForm.email,
+        password: signupForm.password,
+        role: signupForm.role,
+        phone: signupForm.phone,
+        address: signupForm.address,
+        serviceType: signupForm.serviceType || undefined,
+        location: signupForm.location || undefined,
+      });
 
-    // Save to localStorage
-    users.push(newUser);
-    localStorage.setItem('festly_users', JSON.stringify(users));
-    
-    // Store current user session
-    localStorage.setItem('festly_current_user', JSON.stringify(newUser));
+      if (res?.success && res?.token) {
+        localStorage.setItem('festly_token', res.token);
+        localStorage.setItem('festly_user', JSON.stringify(res.data));
+        setSuccess(true);
 
-    setSuccess(true);
-
-    // Redirect after 1 second
-    setTimeout(() => {
-      if (newUser.role === 'vendor') {
-        navigate('/vendor-dashboard');
+        const role = res.data?.role || signupForm.role;
+        setTimeout(() => {
+          if (role === 'vendor') {
+            navigate('/vendor-dashboard');
+          } else if (role === 'admin') {
+            navigate('/admin-dashboard');
+          } else {
+            navigate('/customer-dashboard');
+          }
+        }, 800);
       } else {
-        navigate('/customer-dashboard');
+        setError('Sign up failed. Please try again.');
       }
-    }, 1000);
+    } catch (err) {
+      setError(err?.message || 'Sign up failed. Please try again.');
+    }
   };
 
   return (
@@ -175,6 +168,43 @@ export default function SignUpPage() {
               placeholder="+91 XXXXX XXXXX"
             />
           </div>
+
+          {signupForm.role === 'vendor' && (
+            <>
+              <div>
+                <label className="block text-gray-700 font-medium mb-2">Service Type <span className="text-red-500">*</span></label>
+                <select
+                  value={signupForm.serviceType}
+                  onChange={(e) => setSignupForm({...signupForm, serviceType: e.target.value})}
+                  className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:border-purple-500 focus:outline-none transition-colors"
+                  required={signupForm.role === 'vendor'}
+                >
+                  <option value="">Select service type</option>
+                  <option value="Caterer">Caterer</option>
+                  <option value="Decorator">Decorator</option>
+                  <option value="Photographer">Photographer</option>
+                  <option value="Baker">Baker</option>
+                  <option value="DJ/Music">DJ/Music</option>
+                  <option value="Venue">Venue</option>
+                  <option value="Florist">Florist</option>
+                  <option value="Makeup Artist">Makeup Artist</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-gray-700 font-medium mb-2">Service Location <span className="text-red-500">*</span></label>
+                <input
+                  type="text"
+                  value={signupForm.location}
+                  onChange={(e) => setSignupForm({...signupForm, location: e.target.value})}
+                  className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:border-purple-500 focus:outline-none transition-colors"
+                  placeholder="e.g., Mumbai, Delhi, Bangalore"
+                  required={signupForm.role === 'vendor'}
+                />
+              </div>
+            </>
+          )}
 
           <div>
             <label className="block text-gray-700 font-medium mb-2">

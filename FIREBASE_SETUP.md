@@ -1,4 +1,4 @@
-# Firebase Setup Guide for Festly
+This project no longer uses Firebase. Setup and related files have been removed.
 
 ## Step 1: Create Firebase Project
 

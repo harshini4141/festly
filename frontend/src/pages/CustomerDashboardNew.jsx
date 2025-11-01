@@ -5,6 +5,7 @@ import MapView from '../components/MapView';
 import NotificationCenter from '../components/NotificationCenter';
 import { createNotification } from '../utils/notifications';
 import DateCalendar from '../components/Calendar.jsx';
+import { api } from '../shared/api';
 
 export default function CustomerDashboard() {
   const navigate = useNavigate();
@@ -46,14 +47,16 @@ export default function CustomerDashboard() {
   });
 
   React.useEffect(() => {
-    const user = JSON.parse(localStorage.getItem('festly_current_user'));
+    const user = JSON.parse(
+      localStorage.getItem('festly_user') || localStorage.getItem('festly_current_user') || 'null'
+    );
     if (!user || user.role !== 'customer') {
       navigate('/login');
       return;
     }
     setCurrentUser(user);
     loadVendors();
-    loadBookings();
+    loadBookings(user);
     getUserLocation();
   }, [navigate]);
 
@@ -77,18 +80,49 @@ export default function CustomerDashboard() {
     }
   };
 
-  const loadVendors = () => {
-    const allUsers = JSON.parse(localStorage.getItem('festly_users') || '[]');
-    const vendorUsers = allUsers.filter(u => u.role === 'vendor');
-    setVendors(vendorUsers);
+  const loadVendors = async () => {
+    try {
+      const res = await api.get('/vendors');
+      const list = (res?.data || []).map(v => ({
+        id: v.id,
+        name: v.name,
+        email: v.contact?.email || '',
+        role: 'vendor',
+        phone: v.contact?.phone || '',
+        address: v.location || '',
+        serviceType: v.serviceType,
+        rating: v.rating || 0,
+        ordersCompleted: v.ordersCompleted || 0,
+        createdAt: v.createdAt,
+      }));
+      setVendors(list);
+    } catch (err) {
+      console.error('Failed to load vendors from API, falling back to localStorage', err);
+      const allUsers = JSON.parse(localStorage.getItem('festly_users') || '[]');
+      const vendorUsers = allUsers.filter(u => u.role === 'vendor');
+      setVendors(vendorUsers);
+    }
   };
 
-  const loadBookings = () => {
-    const allBookings = JSON.parse(localStorage.getItem('festly_bookings') || '[]');
-    setBookings(allBookings);
+  const loadBookings = async (user) => {
+    try {
+      if (!user?.id) return;
+      // Fetch bookings for this customer from backend
+      const res = await api.get('/orders');
+      const all = (res?.data || []).filter(b => b.customerId === user.id);
+      console.log('[Customer Dashboard] Loaded bookings:', all);
+      setBookings(all);
+    } catch (err) {
+      console.error('[Customer Dashboard] Failed to load bookings:', err);
+      // fallback to localStorage if API fails
+      const allBookings = JSON.parse(localStorage.getItem('festly_bookings') || '[]');
+      setBookings(allBookings);
+    }
   };
 
   const handleLogout = () => {
+    localStorage.removeItem('festly_token');
+    localStorage.removeItem('festly_user');
     localStorage.removeItem('festly_current_user');
     navigate('/');
   };
@@ -98,70 +132,58 @@ export default function CustomerDashboard() {
     setShowBookingModal(true);
   };
 
-  const submitBooking = (e) => {
+  const submitBooking = async (e) => {
     e.preventDefault();
-    // Prevent booking on unavailable dates
     if (!bookingForm.eventDate || disabledDatesForSelectedVendor.has(bookingForm.eventDate)) {
       alert('Please select an available date.');
       return;
     }
-    const newBooking = {
-      id: Date.now(),
-      customerId: currentUser.id,
-      customerName: currentUser.name,
-      vendorId: selectedVendor.id,
-      vendorName: selectedVendor.name,
-      ...bookingForm,
-      status: 'pending',
-      createdAt: new Date().toISOString()
-    };
-
-    const allBookings = JSON.parse(localStorage.getItem('festly_bookings') || '[]');
-    allBookings.push(newBooking);
-    localStorage.setItem('festly_bookings', JSON.stringify(allBookings));
-
-    // Create notification for vendor
-    createNotification(
-      selectedVendor.id,
-      'booking',
-      `New booking request from ${currentUser.name} for ${bookingForm.eventType} on ${bookingForm.eventDate}`
-    );
-
-    setBookings(allBookings);
-    setShowBookingModal(false);
-    setBookingForm({ eventDate: '', eventType: '', budget: '', details: '', location: '' });
-    setSuccessMessage('Booking request sent successfully!');
-    setShowSuccess(true);
-    setTimeout(() => setShowSuccess(false), 3000);
+    try {
+      const res = await api.post('/orders', {
+        customerId: currentUser.id,
+        customerName: currentUser.name,
+        customerEmail: currentUser.email,
+        customerPhone: currentUser.phone || '',
+        vendorId: selectedVendor.id,
+        vendorName: selectedVendor.name,
+        eventType: bookingForm.eventType,
+        location: bookingForm.location,
+        date: bookingForm.eventDate,
+        budget: bookingForm.budget,
+        details: bookingForm.details
+      });
+      if (res?.success) {
+        setShowBookingModal(false);
+        setSuccessMessage('Booking request sent!');
+        setShowSuccess(true);
+        loadBookings(currentUser);
+        createNotification({
+          type: 'booking',
+          message: `Booking request sent to ${selectedVendor.name}`,
+          userId: currentUser.id
+        });
+        setTimeout(() => setShowSuccess(false), 3000);
+      } else {
+        alert('Failed to send booking request.');
+      }
+    } catch (err) {
+      alert('Failed to send booking request.');
+    }
   };
 
-  const submitReview = (vendorId, rating, comment) => {
-    const allReviews = JSON.parse(localStorage.getItem('festly_reviews') || '[]');
-    const newReview = {
-      id: Date.now(),
-      vendorId,
-      customerId: currentUser.id,
-      customerName: currentUser.name,
-      rating,
-      comment,
-      createdAt: new Date().toISOString()
-    };
-    allReviews.push(newReview);
-    localStorage.setItem('festly_reviews', JSON.stringify(allReviews));
-
-    // Update vendor rating
-    const allUsers = JSON.parse(localStorage.getItem('festly_users') || '[]');
-    const vendorReviews = allReviews.filter(r => r.vendorId === vendorId);
-    const avgRating = vendorReviews.reduce((sum, r) => sum + r.rating, 0) / vendorReviews.length;
-    
-    const updated = allUsers.map(u => {
-      if (u.id === vendorId) {
-        return { ...u, rating: avgRating, reviewCount: vendorReviews.length };
-      }
-      return u;
-    });
-    localStorage.setItem('festly_users', JSON.stringify(updated));
-    loadVendors();
+  const submitReview = async (vendorId, rating, comment) => {
+    try {
+      await api.post('/orders/review', {
+        orderId: selectedBooking.id,
+        customerId: currentUser.id,
+        rating: Number(rating),
+        comment: comment || ''
+      });
+      // Reload bookings to reflect review on both dashboards
+      await loadBookings(currentUser);
+    } catch (err) {
+      alert('Failed to submit review');
+    }
   };
 
   const handleLeaveReview = (booking) => {
@@ -453,13 +475,12 @@ export default function CustomerDashboard() {
             My Bookings
           </h3>
           <div className="space-y-4">
-            {myBookings.length === 0 ? (
+            {myBookings.length === 0 && (
               <p className="text-center py-8 text-gray-500">No bookings yet. Book a vendor to get started!</p>
-            ) : (
-              myBookings.map(booking => (
-                <BookingCard key={booking.id} booking={booking} onReview={handleLeaveReview} />
-              ))
             )}
+            {myBookings.length > 0 && myBookings.map(booking => (
+              <BookingCard key={booking.id} booking={booking} onReview={handleLeaveReview} />
+            ))}
           </div>
         </div>
       </div>
@@ -686,6 +707,23 @@ function BookingCard({ booking, onReview }) {
             <DollarSign size={14} />
             {booking.budget}
           </p>
+        )}
+        {(booking.status === 'confirmed' || booking.status === 'completed') && (booking.vendorEmail || booking.vendorPhone) && (
+          <div className="mt-3 pt-3 border-t border-gray-200">
+            <p className="font-semibold text-gray-700 mb-1">Vendor Contact:</p>
+            {booking.vendorEmail && (
+              <p className="flex items-center gap-2 text-gray-600">
+                <Mail size={14} />
+                {booking.vendorEmail}
+              </p>
+            )}
+            {booking.vendorPhone && (
+              <p className="flex items-center gap-2 text-gray-600">
+                <Phone size={14} />
+                {booking.vendorPhone}
+              </p>
+            )}
+          </div>
         )}
       </div>
       {booking.status === 'completed' && !hasReview && onReview && (

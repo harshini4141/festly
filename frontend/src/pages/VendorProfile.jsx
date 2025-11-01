@@ -17,7 +17,9 @@ export default function VendorProfile() {
   const fileInputRef = React.useRef(null);
 
   React.useEffect(() => {
-    const user = JSON.parse(localStorage.getItem('festly_current_user'));
+    const user = JSON.parse(
+      localStorage.getItem('festly_user') || localStorage.getItem('festly_current_user') || 'null'
+    );
     if (!user || user.role !== 'vendor') {
       navigate('/login');
       return;
@@ -31,24 +33,30 @@ export default function VendorProfile() {
   }, [navigate]);
 
   const handleLogout = () => {
+    localStorage.removeItem('festly_token');
+    localStorage.removeItem('festly_user');
     localStorage.removeItem('festly_current_user');
     navigate('/');
   };
 
   const handleSave = () => {
-    // Update in localStorage
-    const allUsers = JSON.parse(localStorage.getItem('festly_users') || '[]');
-    const updatedUser = { 
-      ...editForm, 
+    // Update in localStorage (backward compatible, no backend write yet)
+    const updatedUser = {
+      ...editForm,
       portfolio,
       // Keep both formats for backward compatibility
       serviceType: editForm.serviceTypes?.[0] || editForm.serviceType,
       serviceTypes: editForm.serviceTypes || []
     };
-    const updated = allUsers.map(u => u.id === currentUser.id ? updatedUser : u);
-    localStorage.setItem('festly_users', JSON.stringify(updated));
-    localStorage.setItem('festly_current_user', JSON.stringify(updatedUser));
-    
+    const usersJson = localStorage.getItem('festly_users');
+    if (usersJson) {
+      const allUsers = JSON.parse(usersJson);
+      const updated = allUsers.map(u => u.id === currentUser.id ? updatedUser : u);
+      localStorage.setItem('festly_users', JSON.stringify(updated));
+    }
+    localStorage.setItem('festly_user', JSON.stringify(updatedUser));
+    localStorage.removeItem('festly_current_user');
+
     setCurrentUser(updatedUser);
     setIsEditing(false);
     setShowSuccess(true);

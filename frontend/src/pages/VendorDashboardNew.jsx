@@ -3,6 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { LogOut, Calendar, DollarSign, MapPin, CheckCircle, X, Clock, Package, Star, Mail, Phone } from 'lucide-react';
 import NotificationCenter from '../components/NotificationCenter';
 import { createNotification } from '../utils/notifications';
+import { api } from '../shared/api';
 
 export default function VendorDashboard() {
   const navigate = useNavigate();
@@ -13,19 +14,36 @@ export default function VendorDashboard() {
   const [successMessage, setSuccessMessage] = React.useState('');
 
   React.useEffect(() => {
-    const user = JSON.parse(localStorage.getItem('festly_current_user'));
+    const user = JSON.parse(
+      localStorage.getItem('festly_user') || localStorage.getItem('festly_current_user') || 'null'
+    );
     if (!user || user.role !== 'vendor') {
       navigate('/login');
       return;
     }
     setCurrentUser(user);
-    loadBookings();
+    // Load bookings for this vendor from backend - pass the user object directly
+    loadBookings(user);
     loadReviews();
   }, [navigate]);
 
-  const loadBookings = () => {
-    const allBookings = JSON.parse(localStorage.getItem('festly_bookings') || '[]');
-    setBookings(allBookings);
+  const loadBookings = async (user) => {
+    try {
+      if (!user?.id && !user?.name && !user?.email) return;
+      const params = new URLSearchParams();
+      if (user.id) params.append('vendorId', user.id);
+      if (user.name) params.append('vendorName', user.name);
+      if (user.email) params.append('vendorEmail', user.email);
+      console.log('[Vendor Dashboard] Loading bookings with params:', params.toString());
+      const res = await api.get(`/vendor/orders?${params.toString()}`);
+      console.log('[Vendor Dashboard] API response:', res);
+      setBookings(res?.data || []);
+    } catch (err) {
+      console.error('[Vendor Dashboard] Error loading bookings:', err);
+      // fallback to localStorage if API fails
+      const allBookings = JSON.parse(localStorage.getItem('festly_bookings') || '[]');
+      setBookings(allBookings);
+    }
   };
 
   const loadReviews = () => {
@@ -34,57 +52,65 @@ export default function VendorDashboard() {
   };
 
   const handleLogout = () => {
+    localStorage.removeItem('festly_token');
+    localStorage.removeItem('festly_user');
     localStorage.removeItem('festly_current_user');
     navigate('/');
   };
 
-  const updateBookingStatus = (bookingId, newStatus) => {
-    const allBookings = JSON.parse(localStorage.getItem('festly_bookings') || '[]');
-    const booking = allBookings.find(b => b.id === bookingId);
-    const updated = allBookings.map(b => {
-      if (b.id === bookingId) {
-        return { ...b, status: newStatus };
+  const updateBookingStatus = async (bookingId, newStatus) => {
+    try {
+      if (newStatus === 'confirmed') {
+        await api.post('/vendor/orders/accept', { 
+          orderId: bookingId, 
+          vendorId: currentUser.id, 
+          vendorName: currentUser.name, 
+          vendorEmail: currentUser.email,
+          vendorPhone: currentUser.phone
+        });
+      } else if (newStatus === 'completed') {
+        await api.post('/vendor/orders/complete', {
+          orderId: bookingId,
+          vendorId: currentUser.id,
+          vendorName: currentUser.name,
+          vendorEmail: currentUser.email
+        });
       }
-      return b;
-    });
-    localStorage.setItem('festly_bookings', JSON.stringify(updated));
-    setBookings(updated);
-
-    // Create notification for customer
-    if (booking) {
-      createNotification(
-        booking.customerId,
-        'booking',
-        `Your booking with ${currentUser.name} has been ${newStatus}`
-      );
+      await loadBookings(currentUser);
+      setSuccessMessage(`Booking ${newStatus}!`);
+      setShowSuccess(true);
+      setTimeout(() => setShowSuccess(false), 3000);
+    } catch (err) {
+      alert('Failed to update booking status.');
     }
-
-    // Update vendor stats
-    if (newStatus === 'completed') {
-      const allUsers = JSON.parse(localStorage.getItem('festly_users') || '[]');
-      const updatedUsers = allUsers.map(u => {
-        if (u.id === currentUser.id) {
-          return { ...u, ordersCompleted: (u.ordersCompleted || 0) + 1 };
-        }
-        return u;
-      });
-      localStorage.setItem('festly_users', JSON.stringify(updatedUsers));
-      const updatedCurrentUser = updatedUsers.find(u => u.id === currentUser.id);
-      setCurrentUser(updatedCurrentUser);
-      localStorage.setItem('festly_current_user', JSON.stringify(updatedCurrentUser));
-    }
-
-    setSuccessMessage(`Booking ${newStatus}!`);
-    setShowSuccess(true);
-    setTimeout(() => setShowSuccess(false), 3000);
   };
 
   if (!currentUser) return null;
 
-  const myBookings = bookings.filter(b => b.vendorId === currentUser.id);
-  const myReviews = reviews.filter(r => r.vendorId === currentUser.id);
-  const avgRating = myReviews.length > 0 
-    ? myReviews.reduce((sum, r) => sum + r.rating, 0) / myReviews.length 
+  console.log('[Vendor Dashboard] Current user:', currentUser);
+  console.log('[Vendor Dashboard] All bookings:', bookings);
+
+  // Include legacy orders that only stored vendorName (no vendorId)
+  const myBookings = bookings.filter(b => {
+    const byId = b.vendorId === currentUser.id;
+    const byName = b.vendorName && currentUser?.name && b.vendorName.toLowerCase().trim() === currentUser.name.toLowerCase().trim();
+    console.log('[Vendor Dashboard] Checking booking:', b.id, 'byId:', byId, 'byName:', byName, 'vendorName:', b.vendorName, 'currentName:', currentUser.name);
+    return byId || byName;
+  });
+  // Derive reviews from bookings with reviewRating
+  const myReviews = bookings
+    .filter(b => (b.vendorId === currentUser.id || (b.vendorName && b.vendorName.toLowerCase().trim() === currentUser.name.toLowerCase().trim())) && b.reviewRating)
+    .map(b => ({
+      id: b.id,
+      vendorId: b.vendorId,
+      customerId: b.customerId,
+      customerName: b.customerName,
+      rating: Number(b.reviewRating),
+      comment: b.reviewComment || '',
+      createdAt: b.createdAt,
+    }));
+  const avgRating = myReviews.length > 0
+    ? myReviews.reduce((sum, r) => sum + Number(r.rating), 0) / myReviews.length
     : 0;
 
   return (
@@ -155,7 +181,7 @@ export default function VendorDashboard() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-green-100 mb-1">Completed</p>
-                <h3 className="text-3xl font-bold">{currentUser.ordersCompleted || 0}</h3>
+                <h3 className="text-3xl font-bold">{myBookings.filter(b => b.status === 'completed').length}</h3>
               </div>
               <CheckCircle size={40} className="text-green-200" />
             </div>
@@ -277,6 +303,23 @@ function BookingRequestCard({ booking, onAccept, onReject }) {
             {booking.budget}
           </p>
         )}
+          {(booking.customerEmail || booking.customerPhone) && (
+            <div className="mt-2 pt-2 border-t border-yellow-300">
+              <p className="font-semibold text-gray-700 mb-1">Customer Contact:</p>
+              {booking.customerEmail && (
+                <p className="flex items-center gap-2">
+                  <Mail size={14} />
+                  {booking.customerEmail}
+                </p>
+              )}
+              {booking.customerPhone && (
+                <p className="flex items-center gap-2">
+                  <Phone size={14} />
+                  {booking.customerPhone}
+                </p>
+              )}
+            </div>
+          )}
         {booking.details && (
           <p className="text-gray-600 mt-2 p-2 bg-white rounded">{booking.details}</p>
         )}

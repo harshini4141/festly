@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import LandingPage from './pages/LandingPage.jsx'
 import LoginPage from './pages/Login.jsx'
 import SignUpPage from './pages/SignUpPage.jsx'
+import ResetPassword from './pages/ResetPassword.jsx'
 import AdminDashboard from './pages/AdminDashboard.jsx'
 import VendorProfile from './pages/VendorProfile.jsx'
 import CustomerProfile from './pages/CustomerProfile.jsx'
@@ -44,6 +45,7 @@ function App() {
         <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignUpPage />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/admin-dashboard" element={<AdminDashboard />} />
         <Route path="/vendor-profile" element={<VendorProfile />} />
         <Route path="/vendor-dashboard" element={<VendorDashboard />} />

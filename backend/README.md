@@ -1,5 +1,10 @@
 # Festly Backend API
 
+
+Admin: admin@festly.com / admin123
+Customer: john@example.com / password123
+Vendor: mike@example.com / password123
+
 Free Express.js backend for Festly event management platform.
 
 ## 🚀 Quick Start

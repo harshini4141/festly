@@ -1,6 +1,7 @@
 import React from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { LogOut, Users, Store, Shield, Trash2, Edit2, X, CheckCircle } from 'lucide-react';
+import { api } from '../shared/api';
 
 export default function AdminDashboard() {
   const navigate = useNavigate();
@@ -12,7 +13,9 @@ export default function AdminDashboard() {
   // Removed unused selection state and actions
 
   React.useEffect(() => {
-    const current = JSON.parse(localStorage.getItem('festly_current_user'));
+    const current = JSON.parse(
+      localStorage.getItem('festly_user') || localStorage.getItem('festly_current_user') || 'null'
+    );
     if (!current || current.role !== 'admin') {
       navigate('/login');
       return;
@@ -21,12 +24,42 @@ export default function AdminDashboard() {
     loadUsers();
   }, [navigate]);
 
-  const loadUsers = () => {
-    const allUsers = JSON.parse(localStorage.getItem('festly_users') || '[]');
-    setUsers(allUsers.filter(u => u.role !== 'admin')); // Don't show admin accounts
+  const loadUsers = async () => {
+    try {
+      // Fetch customers and vendors from backend
+      const [usersRes, vendorsRes] = await Promise.all([
+        api.get('/users'),
+        api.get('/vendors'),
+      ]);
+
+      // usersRes.data already contains role (customer/vendor/admin) - filter out admin
+      const customers = (usersRes?.data || []).filter(u => u.role !== 'admin');
+
+      // Map vendors to user-like objects with role 'vendor'
+      const vendors = (vendorsRes?.data || []).map(v => ({
+        id: v.id,
+        name: v.name,
+        email: v.contact?.email || '',
+        role: 'vendor',
+        phone: v.contact?.phone || '',
+        address: v.location || '',
+        serviceType: v.serviceType,
+        rating: v.rating || 0,
+        ordersCompleted: v.ordersCompleted || 0,
+        createdAt: v.createdAt,
+      }));
+
+      setUsers([...vendors, ...customers]);
+    } catch (err) {
+      console.error('Failed to load users from API, falling back to localStorage', err);
+      const allUsers = JSON.parse(localStorage.getItem('festly_users') || '[]');
+      setUsers(allUsers.filter(u => u.role !== 'admin'));
+    }
   };
 
   const handleLogout = () => {
+    localStorage.removeItem('festly_token');
+    localStorage.removeItem('festly_user');
     localStorage.removeItem('festly_current_user');
     navigate('/');
   };
